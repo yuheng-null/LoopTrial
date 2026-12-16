@@ -78,8 +78,10 @@ class LiveSession:
             if self.active():
                 raise engine.Problem("device_busy", "Stop the active experiment before switching devices.")
             self.close()
-            physical = uri.startswith(("serial://", "ble://"))
-            if physical:
+            physical = uri.startswith(engine.PHYSICAL)
+            if uri.startswith("car://"):
+                from .car import LiveBoard
+            elif physical:
                 from .hardware import LiveBoard
             previous = self.info if self.uri == uri else None
             with self.lock:
@@ -168,9 +170,10 @@ class LiveSession:
                         i += 1
                 if batch:
                     self.accept(batch)
-                    # Telemetry may predate a host write. Confirm a changed
-                    # gain against the current register before displaying it.
-                    if self.board and batch[-1]["gain"] != self.values.get("gain"):
+                    # Telemetry may predate a host write. Confirm changes against the register.
+                    if self.board and (getattr(self.board, "readback_changed", False) or
+                                       getattr(self.board, "observed_parameters", self.values) != self.values or
+                                       ("gain" in batch[-1] and batch[-1]["gain"] != self.values.get("gain"))):
                         self.poll_readback()
                 # A full LT1 telemetry page can mean more rows are waiting.
                 # In other cases, pace poll starts rather than adding 100 ms
@@ -227,8 +230,11 @@ class LiveSession:
             host_span = self.last_host - self.first_host if self.first_host is not None else 0
             device_span = self.rows[-1]["t"] - self.first_device if self.rows else 0
             uri = self.uri
+            info = self.info
+            if self.connected and self.board and uri.startswith("car://"):
+                info = info | self.board.status
             result = {"uri": uri, "session_id": self.session_id, "connected": self.connected,
-                      "info": self.info, "error": self.error, "state": "verified" if self.connected else "unknown",
+                      "info": info, "error": self.error, "state": "verified" if self.connected else "unknown",
                       "values": dict(self.values) if self.connected else None, "last_confirmed": self.last_confirmed,
                       "stream": list(self.rows), "stats": {"updates": self.updates, "samples": self.samples,
                       "missing": self.missing, "max_gap_s": self.max_gap,

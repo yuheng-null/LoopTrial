@@ -49,6 +49,9 @@ def parser():
     for name, help_text in (("describe","discover identity, units, actions, metrics and bounds"),
                             ("read","read effective parameter values"), ("writes","inspect parameter write and recovery receipts")):
         commands.add_parser(name, help=help_text).add_argument("uri")
+    image = commands.add_parser("car-image", help="read CarCheck scan lines and the exact vision context")
+    image.add_argument("uri")
+    image.add_argument("--stopped", action="store_true", help="last stop instead of current view")
     apply = commands.add_parser("apply", help="write temporary parameters, then independently read back")
     apply.add_argument("uri")
     apply.add_argument("values", nargs="+", metavar="name=number")
@@ -93,6 +96,7 @@ def dispatch(a):
                                                "env":{"LOOPTRIAL_HOME":str(engine.home())}}}}
         case "describe": return invoke(engine.describe, a.uri)
         case "read": return invoke(engine.read_parameters, a.uri)
+        case "car-image": return invoke(engine.car_image, a.uri, a.stopped)
         case "apply": return invoke(engine.apply_parameters, a.uri, pairs(a.values))
         case "writes": return invoke(engine.writes, a.uri)
         case "run":

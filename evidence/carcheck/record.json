@@ -1,0 +1,169 @@
+{
+  "format": 1,
+  "looptrial": "0.3.0",
+  "id": "a0f80a10073849578f4d62a01c06f6b4",
+  "created": "2026-12-16T11:46:12.862+00:00",
+  "source": "car://device",
+  "action": "last_run",
+  "conditions": {},
+  "constraints": {},
+  "fault": null,
+  "goals": {},
+  "note": "Synthetic test. A C controller receives generated lane pixels and encoder counts through tests/device.c. No real vehicle or lap.",
+  "pace": 0,
+  "device_state": {
+    "state": "verified",
+    "values": {
+      "speed": 85,
+      "steer_p": 9,
+      "steer_d": 3,
+      "slow": 50,
+      "wheel_p": 7,
+      "wheel_i": 9,
+      "feed": 70,
+      "bias_l": 45,
+      "bias_r": 45
+    }
+  },
+  "metrics": {
+    "duration_s": 1.38,
+    "max_gap_ms": 100.0,
+    "drive_samples": 14,
+    "guidance_samples": 14,
+    "cross_samples": 0,
+    "partial_samples": 0,
+    "pwm_peak": 107,
+    "frame_age_peak_ms": 20,
+    "stop_code": 1,
+    "fault": 0,
+    "error_p95": 4,
+    "mae_l": 0.46285714285714274,
+    "mae_r": 0.1428571428571425
+  },
+  "checks": {
+    "goals": [],
+    "constraints": []
+  },
+  "device": "carcheck",
+  "version": "CC1/1",
+  "object_source": "camera-differential-drive",
+  "signals": {
+    "t": {
+      "unit": "s"
+    },
+    "imu": {
+      "unit": "flag"
+    },
+    "mode": {
+      "unit": "code"
+    },
+    "stop": {
+      "unit": "code"
+    },
+    "road": {
+      "unit": "code"
+    },
+    "error": {
+      "unit": "px/160"
+    },
+    "turn": {
+      "unit": "permille"
+    },
+    "target_l": {
+      "unit": "count/10ms"
+    },
+    "target_r": {
+      "unit": "count/10ms"
+    },
+    "actual_l": {
+      "unit": "count/10ms"
+    },
+    "actual_r": {
+      "unit": "count/10ms"
+    },
+    "pwm_l": {
+      "unit": "permille"
+    },
+    "pwm_r": {
+      "unit": "permille"
+    },
+    "quality": {
+      "unit": "%"
+    },
+    "gyro_z": {
+      "unit": "deg/s"
+    },
+    "age": {
+      "unit": "ms"
+    },
+    "verified": {
+      "unit": "mask"
+    }
+  },
+  "timestamp_unit": "s",
+  "instance": "162b32f981a2a6097a3e349f",
+  "metric_units": {
+    "duration_s": "s",
+    "max_gap_ms": "ms",
+    "drive_samples": "samples",
+    "guidance_samples": "samples",
+    "cross_samples": "samples",
+    "partial_samples": "samples",
+    "pwm_peak": "permille",
+    "frame_age_peak_ms": "ms",
+    "stop_code": "code",
+    "fault": "flag",
+    "error_p95": "px/160",
+    "mae_l": "count/10ms",
+    "mae_r": "count/10ms"
+  },
+  "requires_event": {
+    "error_p95": "guidance_samples",
+    "mae_l": "drive_samples",
+    "mae_r": "drive_samples"
+  },
+  "parameters": {
+    "speed": 65,
+    "steer_p": 9,
+    "steer_d": 3,
+    "slow": 50,
+    "wheel_p": 7,
+    "wheel_i": 9,
+    "feed": 70,
+    "bias_l": 45,
+    "bias_r": 45
+  },
+  "actor": "cli",
+  "started": "2026-12-16T11:46:12.937+00:00",
+  "timeline_start": 4,
+  "setup": {
+    "sensor": "OV5640",
+    "pwm_cap": 250,
+    "course": 0,
+    "offset": 0,
+    "near": 118,
+    "far": 62,
+    "mirror": 0,
+    "flip": 0,
+    "swap": 0,
+    "motor1": 1,
+    "motor2": 1,
+    "encoder1": 1,
+    "encoder2": 1,
+    "test_pwm": 100,
+    "exposure_ms_ov5640": 10,
+    "min_contrast": 26,
+    "counts_per_m": 0
+  },
+  "recording": {
+    "token": 1,
+    "samples": 15,
+    "crc16": 829
+  },
+  "passed": null,
+  "status": "completed",
+  "finished": "2026-12-16T11:46:12.962+00:00",
+  "timeline_end": 5,
+  "samples": 15,
+  "samples_sha256": "852fb91efd8c3e30092cc2f5254d721ad8a7bddea0094e207a3e2bcde7f06d96"
+}

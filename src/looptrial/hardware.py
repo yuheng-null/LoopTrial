@@ -386,8 +386,8 @@ def acquire(uri, action, conditions, params, cancelled=lambda: False):
     return _run(uri, _acquire(uri, action, conditions, params, cancelled))
 
 
-class LiveBoard:
-    """One physical link shared by synchronous session clients and their sampler."""
+class TransportRunner:
+    """Own one async transport and its cleanup on a dedicated event loop."""
 
     def __init__(self, uri):
         self.uri = uri
@@ -411,9 +411,6 @@ class LiveBoard:
             self._sample_lock = asyncio.Lock()
             self._ready.set()
             self._loop.run_forever()
-
-    async def _connect(self):
-        self._peer, self._tag = await self._stack.enter_async_context(_open(self.uri))
 
     def _submit(self, operation):
         with self._lifecycle:
@@ -443,6 +440,13 @@ class LiveBoard:
         finally:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._thread.join()
+
+
+class LiveBoard(TransportRunner):
+    """One physical link shared by synchronous session clients and their sampler."""
+
+    async def _connect(self):
+        self._peer, self._tag = await self._stack.enter_async_context(_open(self.uri))
 
     def describe(self, uri):
         return _description(self._peer, self._tag)

@@ -11,6 +11,7 @@ The CLI prints JSON. MCP tools use the same device adapters and experiment store
 | Read effective values | `read URI` | `read_parameters` |
 | Write temporary values and read back | `apply URI name=value` | `apply_parameters` |
 | Inspect write and restoration receipts | `writes URI` | `parameter_history` |
+| [CarCheck](CARCHECK.en.md) current or stop scan | `car-image URI [--stopped]` | `car_image` |
 | Acquire one trace | `run URI ACTION` | `run_experiment` |
 | Find runs, query status or request cancellation | `records`, `status ID`, `cancel ID` | `list_runs`, `get_run`, `cancel_run` |
 | Read a slice of the raw trace | `wave ID --start 0 --count 8` | `waveform` |

@@ -45,7 +45,9 @@ def check_rules(metrics, rules, requires_event=None):
             check = dict(metric=name, op=op, limit=limit, value=value, passed=passed)
             event = (requires_event or {}).get(name)
             if event and not metrics[event]:
-                check.update(passed=False, reason=f"{event}=0; event time is censored")
+                reason = (f"{event}=0, no qualifying samples" if event.endswith("_samples")
+                          else f"{event}=0; event time is censored")
+                check.update(passed=False, reason=reason)
             checks.append(check)
     return checks
 

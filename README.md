@@ -1,6 +1,6 @@
 # LoopTrial
 
-**简体中文** · [English](README.en.md) · [下载 v0.2.3](https://github.com/yuheng-null/LoopTrial/releases/tag/v0.2.3)
+**简体中文** · [English](README.en.md) · [下载 v0.3.0](https://github.com/yuheng-null/LoopTrial/releases/tag/v0.3.0)
 
 LoopTrial 是给嵌入式工程师和 AI Agent 共用的实验上位机。你可以开着实时波形看设备，对自己的 Agent 描述症状。在随包的整车仿真里，一句「这辆车过弯太慢，帮我调快一点」就可以开始实验。Agent 通过 CLI 或 MCP 使用同一次连接，读生效参数、试候选、复测，并把结果留在你能看到的时间轴上。一次诊断也可以只采一段波形。
 
@@ -8,13 +8,15 @@ LoopTrial 是给嵌入式工程师和 AI Agent 共用的实验上位机。你可
 
 公开的无人值守整车实验使用 v0.2 候选提交 `f326f20`。记录中可以看到 Agent 的工具调用、失败候选，以及换种子后的新圈次确认。[实验记录和仿真器版本](docs/ACCEPTANCE-0.2.md)
 
+**新增 [CarCheck 实车调试](docs/CARCHECK.md)**。从 F407 读取左右轮速、视野和停车原因，区分上一轮使用的参数和当前回读。现场没有车时也能[复核合成记录](evidence/carcheck/README.md)。发车、停车和持久保存都在车上操作。
+
 ## 安装并打开工作台
 
 在有 Python 3.12 和 Python Launcher 的 Windows 电脑上，进入空目录，在 PowerShell 中运行。首次安装需联网，安装后工作台、图表、模拟器与原始记录都在本机。整车实验需要本机装有支持 WebGL 的 Microsoft Edge 或 Chromium 系浏览器。
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install https://github.com/yuheng-null/LoopTrial/releases/download/v0.2.3/looptrial-0.2.3-py3-none-any.whl
+.\.venv\Scripts\python -m pip install https://github.com/yuheng-null/LoopTrial/releases/download/v0.3.0/looptrial-0.3.0-py3-none-any.whl
 $env:PATH = "$PWD\.venv\Scripts;$env:PATH"
 $env:LOOPTRIAL_HOME = "$PWD\lab"
 looptrial studio

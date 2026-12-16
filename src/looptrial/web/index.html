@@ -54,6 +54,30 @@
       <div id="live-panel">
         <div class="page-heading"><div><h1 data-i="liveHeading">Signal monitor</h1><p id="device-caption" class="caption"></p></div>
           </div>
+        <section id="car-panel" class="car-panel" hidden>
+          <div class="section-heading">
+            <h2>CarCheck <span id="car-model"></span></h2>
+            <span class="minor" id="car-lock"></span>
+          </div>
+          <div id="car-readout"></div>
+          <div id="car-diag" class="minor"></div>
+          <p class="hint" data-i="localStop">Use a key on the car to stop it. This workbench only stops reading.</p>
+          <div class="button-row">
+            <button type="button" class="secondary" id="car-current" data-i="readView">Current scan</button>
+            <button type="button" class="secondary" id="car-stop" data-i="readStop">Last stop</button>
+            <button type="button" class="text-btn" id="car-save" hidden data-i="exportCar">Export JSON</button>
+          </div>
+          <figure id="car-shot" hidden>
+            <canvas id="car-preview"></canvas><canvas id="car-mask"></canvas>
+            <figcaption class="minor" id="car-caption"></figcaption>
+          </figure>
+        </section>
+        <section id="car-run" class="plot-card" hidden>
+          <div class="plot-head"><h2 data-i="lastDrive">On-board recording</h2><span id="car-stop-reason"></span></div>
+          <div id="car-plot" class="plot"></div>
+          <div id="car-signals" class="signals"></div>
+          <p id="car-result" class="minor"></p>
+        </section>
         <section class="plot-card" aria-label="Live waveform" data-ia="livePlot">
           <div class="plot-head"><div class="plot-title"><h2 data-i="waveform">Waveform</h2><span class="plot-state" id="plot-state"></span></div><div class="plot-tools"><label class="window-label"><span data-i="window">Window</span>
             <select id="window"><option value="5">5 s</option><option value="15" selected>15 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>

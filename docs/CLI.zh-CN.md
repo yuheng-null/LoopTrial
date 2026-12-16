@@ -11,6 +11,7 @@ CLI 输出 JSON。MCP 工具使用同一组设备适配器和实验记录。运�
 | 读取生效参数 | `read URI` | `read_parameters` |
 | 临时写入并回读 | `apply URI name=value` | `apply_parameters` |
 | 查看写入和恢复回执 | `writes URI` | `parameter_history` |
+| [CarCheck](CARCHECK.md) 当前或停车画面 | `car-image URI [--stopped]` | `car_image` |
 | 采集一段波形 | `run URI ACTION` | `run_experiment` |
 | 查找记录、查询状态或请求取消 | `records`、`status ID`、`cancel ID` | `list_runs`、`get_run`、`cancel_run` |
 | 读取部分原始波形 | `wave ID --start 0 --count 8` | `waveform` |

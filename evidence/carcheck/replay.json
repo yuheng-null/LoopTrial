@@ -1,0 +1,22 @@
+{
+  "exact": true,
+  "markers_match": true,
+  "recorded": {
+    "road": 1,
+    "error": 4,
+    "threshold": 123
+  },
+  "computed": {
+    "road": 1,
+    "error": 4,
+    "threshold": 123
+  },
+  "near": 118,
+  "far": 62,
+  "contrast": 168,
+  "quality": 100,
+  "rows": 25,
+  "wide": 0,
+  "near_error": 4,
+  "far_error": 4
+}

@@ -27,6 +27,7 @@ from .records import validate_rules
 
 # Only the workbench process installs a runtime. Other clients use the public RPC.
 runtime = None
+PHYSICAL = ("serial://", "ble://", "car://")
 actor = ContextVar("looptrial_actor", default="cli")
 
 
@@ -95,11 +96,14 @@ def backend(uri):
     scheme, sep, endpoint = uri.partition("://")
     if not sep or not endpoint:
         raise ValueError("device URI must include scheme://endpoint; discover devices first")
-    if scheme in ("serial", "ble"):
+    if scheme in ("serial", "ble", "car"):
         if runtime is not None:
             board = runtime.board_for(uri)
             if board is not None:
                 return board
+        if scheme == "car":
+            from . import car
+            return car.current(uri) or car
         return importlib.import_module(".hardware", __package__)
     if scheme == "race":
         return importlib.import_module(".race", __package__)
@@ -134,7 +138,7 @@ def identify(adapter, uri):
 
 def resource(uri):
     # The two bridge addresses can refer to the same target. Serialize physical I/O.
-    return "board" if uri.startswith(("serial://", "ble://")) else uri
+    return "board" if uri.startswith(PHYSICAL) else uri
 
 
 def lock_for(name, timeout=0):
@@ -147,7 +151,7 @@ def lock_for(name, timeout=0):
 def device_lock(uri, timeout=0):
     try:
         with lock_for("device/" + resource(uri), timeout=timeout):
-            session = getattr(backend(uri), "session", None) if uri.startswith(("serial://", "ble://")) else None
+            session = getattr(backend(uri), "session", None) if uri.startswith(PHYSICAL) else None
             with session(uri) if session else contextlib.nullcontext():
                 try:
                     yield
@@ -162,8 +166,10 @@ def device_lock(uri, timeout=0):
 def devices():
     from serial.tools import list_ports
 
+    ports = [port.device for port in list_ports.comports()]
     return {"simulated": ["sim://thermal", "sim://sensor", "sim://motor", "sim://balance", "race://yali"],
-            "serial_candidates": ["serial://" + port.device for port in list_ports.comports()],
+            "serial_candidates": ["serial://" + p for p in ports],
+            "car_candidates": ["car://" + p for p in ports] + ["car://ble/BD-BT26"],
             "ble": "ble://BD-BT26 (GATT discovery and firmware handshake on describe)",
             "adapter_schemes": sorted(e.name for e in entry_points(group="looptrial.devices")),
             "next": "describe a URI for identity, signals, parameter bounds and actions"}
@@ -172,6 +178,14 @@ def devices():
 def describe(uri):
     with device_lock(uri):
         return identify(backend(uri), uri)
+
+
+def car_image(uri, stopped=False):
+    if not uri.startswith("car://") or type(stopped) is not bool:
+        raise ValueError("Use a car:// endpoint and a boolean stopped flag.")
+    with device_lock(uri):
+        check_idle(uri)
+        return backend(uri).image(stopped)
 
 
 def defaults(specs):
@@ -275,15 +289,23 @@ def apply_parameters(uri, values):
             event["error"] = failure(error)["error"]
             event["state"] = "unknown"
             try:
-                _write(adapter, uri, before)
-                event["last_readback"] = _read(adapter, uri, info)
-                event["state"] = "restored" if event["last_readback"] == before else "restore_mismatch"
+                # A panel may have changed the configuration concurrently.
+                if getattr(adapter, "read_only_recovery", False):
+                    if getattr(error, "code", "") == "wrong_device":
+                        raise error
+                    adapter.check_identity()
+                    event["last_readback"] = _read(adapter, uri, info)
+                    event["state"] = "unchanged" if event["last_readback"] == before else "observed_after_error"
+                else:
+                    _write(adapter, uri, before)
+                    event["last_readback"] = _read(adapter, uri, info)
+                    event["state"] = "restored" if event["last_readback"] == before else "restore_mismatch"
             except Exception as restore_error:
                 event["restore_error"] = failure(restore_error)["error"]
             stage(event["state"], {"error": event["error"], "values": event.get("last_readback")})
             if runtime is not None:
-                if event["state"] == "restored":
-                    runtime.confirm(uri, before)
+                if event["state"] in ("restored", "unchanged", "observed_after_error"):
+                    runtime.confirm(uri, event["last_readback"])
                 else:
                     runtime.unknown(uri, "Effective settings could not be confirmed.")
             _event(uri, event)
@@ -387,7 +409,7 @@ def run_experiment(uri, action, conditions=None, goals=None, constraints=None, n
         # Publish the queued job before a switch may close the device it needs.
         connection = runtime.transition if runtime is not None else contextlib.nullcontext()
         with connection, lock_for("schedule/" + resource(uri), timeout=15):
-            if runtime is not None and uri.startswith(("serial://", "ble://")):
+            if runtime is not None and uri.startswith(PHYSICAL):
                 runtime.board_for(uri)
             if key is not None:
                 existing = keyed(key, payload)
@@ -437,7 +459,7 @@ def new_record(row, request):
 def finish(record):
     summary = {k:record[k] for k in ("id", "status", "source", "action", "conditions", "parameters",
                "device_state", "samples", "metrics", "checks", "passed", "error", "warnings", "instance",
-               "actor", "last_parameter_write", "started", "finished", "device", "metric_units", "requires_event") if k in record}
+               "actor", "last_parameter_write", "setup", "recording", "started", "finished", "device", "metric_units", "requires_event") if k in record}
     summary["record"] = "runs/" + record["id"] + "/record.json"
     with database() as db:
         db.execute("UPDATE jobs SET status=?,summary=? WHERE id=?",
@@ -489,15 +511,18 @@ def work(run_id):
                 conditions = defaults(spec["conditions"]) | request["conditions"]
                 validate(conditions, spec["conditions"])
                 params = _read(adapter, uri, info)
-                begin = observe(uri, "run_started", {"id": run_id, "action": action, "values": params})
+                context = adapter.prepare(action) if uri.startswith("car://") else {}
+                begin = observe(uri, "run_started", {"id": run_id, "action": action,
+                                                     "values": context.get("parameters", params)})
                 if runtime is not None:
                     runtime.confirm(uri, params, begin["time"])
                 record.update(conditions=conditions, parameters=params, device_state={"state": "verified", "values": params},
                               actor=actor.get(), started=begin["time"], timeline_start=begin["seq"])
+                record.update(context)
                 # Writes are indexed by device instance across both transports.
                 # Only attach a receipt that matches this trial's actual readback.
                 history = writes(uri, 1)
-                if history:
+                if history and "recording" not in record:
                     receipt = history[0]
                     if (receipt["state"] == "verified" and receipt.get("verified") == params
                             and receipt.get("device") == info["id"] and receipt.get("version") == info["version"]):
@@ -514,7 +539,7 @@ def work(run_id):
                     time.sleep(0.05)
                 if cancelled():
                     raise InterruptedError("cancelled before acquisition")
-                rows = adapter.acquire(uri, action, conditions, params, cancelled)
+                rows = adapter.acquire(uri, action, conditions, record["parameters"], cancelled)
                 if request["fault"] == "sample_gap":
                     rows = rows[:max(1, len(rows)//2)]
                     raise Problem("sample_gap", "injected sampling interruption; retained prefix of acquisition")
@@ -526,7 +551,7 @@ def work(run_id):
                 record["device_state"] = {"state": "verified", "values": effective}
                 if runtime is not None:
                     runtime.confirm(uri, effective)
-                if effective != params:
+                if effective != params and "recording" not in record:
                     raise Problem("readback_mismatch", "effective configuration changed during acquisition", observed=effective)
                 checks = {k: records.check_rules(metrics, request[k], record.get("requires_event")) for k in ("goals", "constraints")}
                 record.update(metrics=metrics, checks=checks, passed=verdict(checks))
@@ -548,7 +573,8 @@ def work(run_id):
                     except OPERATION_ERRORS as recovery_error:
                         record["device_state"]["recovery_error"] = failure(recovery_error)["error"]
             record.pop("passed", None)
-        end = observe(uri, "run_" + record["status"], {"id": run_id, "state": record["device_state"], "error": record.get("error")})
+        end = observe(uri, "run_" + record["status"], {"id": run_id, "action": request["action"],
+                                                      "state": record["device_state"], "error": record.get("error")})
         record.update(finished=end["time"], timeline_end=end["seq"], samples=len(rows), samples_sha256=records.write_samples(directory, rows))
         records.write_json(directory / "record.json", record)
         try:
@@ -598,11 +624,15 @@ def _review_record(directory, record):
     rows = records.load_samples(directory, record)
     result = dict(id=record["id"], status=record["status"], samples=len(rows), samples_sha256=record["samples_sha256"],
                   parameters=record.get("parameters"), device_state=record["device_state"])
+    result.update({k: record[k] for k in ("setup", "recording") if k in record})
     if record["status"] != "completed":
         return result | {"error": record.get("error"), "recomputed": False}
     records.check_rows(rows)
-    adapter = (importlib.import_module(".hardware", __package__)
-               if record["source"].startswith(("ble://", "serial://")) else backend(record["source"]))
+    if record["source"].startswith(PHYSICAL):
+        module = ".car" if record["source"].startswith("car://") else ".hardware"
+        adapter = importlib.import_module(module, __package__)
+    else:
+        adapter = backend(record["source"])
     # Sensor 1.0 measured delay against the filtered tail; retain its original
     # evaluator for portable records created before the input-step correction.
     options = {"version": record["version"]} if record["source"] == "sim://sensor" else {}
@@ -641,14 +671,17 @@ def _metric_events(record):
         raise ValueError("requires_event must map metric names to event names")
     # Early simulator records predate stored metric metadata. Both sensor
     # evaluators use the same event flag but compute its threshold differently.
-    if uri.startswith(("sim://", "race://")):
-        info = backend(uri).describe(uri)
+    if uri.startswith(("sim://", "race://", "car://")):
+        if uri.startswith("car://"):
+            from .car import SPEC as info
+        else:
+            info = backend(uri).describe(uri)
         legacy_sensor = uri == "sim://sensor" and record["version"] == "1.0"
         if record["version"] != info["version"] and not legacy_sensor:
             raise ValueError(f"unsupported evaluator version {record['version']} for {uri}")
         fields = info["actions"][record["action"]]["metrics"]
         expected = {k: spec["requires_event"] for k, spec in fields.items() if "requires_event" in spec}
-        if saved and saved != expected:
+        if (saved or uri.startswith("car://")) and saved != expected:
             raise ValueError("saved event definitions differ from the evaluator")
         saved = expected
     for metric, event in saved.items():
@@ -662,8 +695,10 @@ def compare(first, second):
     loaded = [load_record(ref) for ref in (first, second)]
     reviewed = [_review_record(directory, record) for directory, record in loaded]
     a, b = [record for _, record in loaded]
-    differences = [k for k in ("device", "instance", "version", "action", "conditions") if a.get(k) != b.get(k)]
-    physical = [r["source"].startswith(("ble://", "serial://")) for r in (a, b)]
+    differences = [k for k in ("device", "instance", "version", "action", "conditions", "setup") if a.get(k) != b.get(k)]
+    if a.get("recording") and a["recording"] == b.get("recording") and a["samples_sha256"] == b["samples_sha256"]:
+        differences.append("duplicate on-board recording")
+    physical = [r["source"].startswith(PHYSICAL) for r in (a, b)]
     if a["source"] != b["source"] and not all(physical):
         differences.append("source")
     if any(is_board and not r.get("instance") for is_board, r in zip(physical, (a, b))):

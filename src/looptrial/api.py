@@ -10,7 +10,7 @@ from filelock import Timeout
 from . import engine
 
 METHODS = {"devices", "describe", "read_parameters", "apply_parameters", "run_experiment", "get_run",
-           "cancel_run", "list_runs", "compare", "waveform", "review", "timeline"}
+           "cancel_run", "list_runs", "compare", "waveform", "review", "timeline", "car_image"}
 LIVE = {"connect", "disconnect", "snapshot", "plot_trace"}
 ID = re.compile("[a-f0-9]{32}")
 
@@ -51,7 +51,7 @@ def local(name, arguments, who):
             args["ref"] = args.pop("run_id")
         if name == "review":
             args["ref"] = args.pop("record")
-        if engine.runtime is not None and name in ("describe", "read_parameters", "apply_parameters"):
+        if engine.runtime is not None and name in ("describe", "read_parameters", "apply_parameters", "car_image"):
             # Keep an endpoint open for the entire write/acknowledge/readback sequence.
             with engine.runtime.transition:
                 return getattr(engine, name)(**args)

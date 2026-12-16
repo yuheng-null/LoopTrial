@@ -34,6 +34,12 @@ async def describe(uri: str):
 
 
 @mcp.tool()
+async def car_image(uri: str, stopped: bool = False):
+    """Read CarCheck grayscale scan lines and tracker inputs while parked. stopped selects the last stop."""
+    return await call(engine.car_image, uri, stopped)
+
+
+@mcp.tool()
 async def read_parameters(uri: str):
     """Read back the device's current effective values."""
     return await call(engine.read_parameters, uri)

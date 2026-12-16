@@ -3,6 +3,8 @@ import { tr, lang, localize, switchLanguage } from "./i18n.js";
 
 const $ = id => document.getElementById(id);
 const livePlot = new TracePlot($("live-plot"));
+const carPlot = new TracePlot($("car-plot"));
+let carTraceId = "", carRun = null;
 const overlayPlot = new TracePlot($("compare-plot"));
 let snap = {};
 let appliedSession = null;
@@ -16,6 +18,7 @@ let refreshing = false, serviceLost = false, knownRecords = [], latestRun = "", 
 let overlayPending = false;
 let recordSignature = "", eventSignature = "", eventContainerSession = null;
 let view = "live";
+let shot = null, readingImage = false;
 
 const rail = document.querySelector(".rail");
 const sheet = $("device-sheet");
@@ -79,7 +82,7 @@ function displayNumber(value, digits = 6) { return Number.isFinite(value) ? form
 
 async function scan() {
   const devices = await api("devices");
-  const candidates = [...(devices.simulated || []), ...(devices.serial_candidates || [])];
+  const candidates = [...(devices.simulated || []), ...(devices.serial_candidates || []), ...(devices.car_candidates || [])];
   if (devices.ble) candidates.push(String(devices.ble).split(" ")[0]);
   if (Array.isArray(devices.race)) candidates.push(...devices.race);
   if (typeof devices.race === "string") candidates.push(devices.race);
@@ -104,6 +107,7 @@ function deriveSignals(schema, rows) {
   return (keys.length ? keys : Object.keys(rows.at(-1) || {})).filter(k=> !metadata.has(k));
 }
 function initialSelection(keys) {
+  if (keys.includes("actual_l") && keys.includes("actual_r")) return new Set(["target_l","actual_l","target_r","actual_r"]);
   if (keys.includes("raw") && keys.includes("filtered")) return new Set(["raw","filtered"]);
   return new Set(keys.slice(0, Math.min(3, keys.length)));
 }
@@ -208,9 +212,121 @@ function buildConditions() {
   $("conditions").hidden = !entries.length;
 }
 
+function updateCar(verified) {
+  const info = snap.info, panel = $("car-panel");
+  panel.hidden = info?.id !== "carcheck" || !verified;
+  if (panel.hidden) { $("car-run").hidden = true; return; }
+  if (carRun) {
+    const m = carRun.metrics;
+    $("car-run").hidden = false;
+    $("car-stop-reason").textContent = info.codes.stop[m.stop_code].toUpperCase();
+    $("car-stop-reason").classList.toggle("fault",!!m.fault);
+    $("car-result").textContent = [tr("carDuration")+" "+displayNumber(m.duration_s,3)+" s",
+      "speed "+carRun.parameters.speed, "P95 "+(m.guidance_samples ? displayNumber(m.error_p95,2)+" px" : "—"),
+      "MAE L/R "+displayNumber(m.mae_l,2)+" / "+displayNumber(m.mae_r,2), "PWM "+m.pwm_peak+"‰",
+      "#"+carRun.id.slice(0,8)].join(" · ");
+  }
+  const row = info.status, cfg = info.panel;
+  const unlocked = verified && info.writable;
+  $("car-model").textContent = info.sensor;
+  $("car-lock").textContent = tr(unlocked ? "usbReady" : "usbLocked");
+  $("car-lock").classList.toggle("enabled", !!unlocked);
+  const state = [info.codes.mode[row.mode],info.codes.road[row.road],row.stop ? info.codes.stop[row.stop] : ""];
+  const segments = [state.filter(Boolean).join(" / ").toUpperCase(),tr("carError")+" "+row.error+" px",
+    tr("carQuality")+" "+row.quality+"%",tr("carWidth")+" "+cfg.near+" / "+cfg.far,
+    tr("carPWM")+" "+cfg.pwm_cap+"‰",row.imu ? "IMU" : "IMU —"];
+  $("car-readout").textContent = segments.join("   ·   ");
+  const d = info.diagnostics;
+  const scale = cfg.counts_per_m ? cfg.counts_per_m+" /m · "+tr("setSpeed")+" "+
+    Math.round(10000*snap.values.speed/cfg.counts_per_m)+" mm/s" : tr("scaleHint");
+  $("car-diag").textContent = [tr("wheels")+" L"+(row.verified&1?"✓":"–")+" R"+(row.verified&2?"✓":"–"),
+    tr("ticks")+" "+d.left_counts+" / "+d.right_counts, scale, d.fps+" fps", d.vision_us+" µs",
+    tr("carThreshold")+" "+d.threshold, tr("carFaults")+" "+d.camera_errors].join(" · ");
+  $("car-diag").classList.toggle("warning",row.age>=100 || !!d.camera_errors);
+  $("car-current").disabled = $("car-stop").disabled = !verified || readingImage || !!snap.active_run || ![0,5].includes(row.mode);
+  $("car-save").hidden = $("car-shot").hidden = !shot;
+  if (shot) {
+    $("car-caption").textContent = [tr(shot.stopped?"readStop":"readView")+" #"+shot.token,
+      info.codes.road[shot.output.road].toUpperCase(), tr("carError")+" "+shot.output.error+" px",
+      tr("carThreshold")+" "+shot.output.threshold, tr("scanHint")].join(" · ");
+  }
+}
+
+async function loadCarTrace() {
+  if (snap.info?.id!=="carcheck" || !snap.connected) return;
+  const session=appliedSession;
+  const event=(snap.events || []).slice().reverse().find(e=>e.kind==="connected" ||
+    (e.kind==="run_completed" && e.details.action==="last_run"));
+  if (event?.kind!=="run_completed" || event.details.id===carTraceId || snap.active_run) return;
+  const runId=event.details.id;
+  carTraceId=runId;
+  try {
+    const run=await api("get_run",{run_id:runId});
+    if (run.status!=="completed") { if (carTraceId===runId) carTraceId=""; return; }
+    if (run.instance!==snap.info?.instance) return;
+    const trace=await api("plot_trace",{run_id:runId});
+    if (session!==appliedSession || runId!==carTraceId) return;
+    carRun=run;
+    syncControls();
+    const keys=deriveSignals(trace.signals,trace.rows), selected=initialSelection(keys);
+    const redraw=()=>carPlot.set({tracks:[trace.rows], signalNames:keys, schema:trace.signals,
+      selection:selected, labels:[""], windowSeconds:0, emptyMessage:tr("chooseSignals"), timeLabel:tr("relative")});
+    renderChips($("car-signals"),keys,selected,trace.signals,redraw);
+    redraw();
+  } catch (error) {
+    if (carTraceId===runId) carTraceId="";
+    showError(error);
+  }
+}
+
+async function getCarImage(stopped) {
+  const session = appliedSession, button = $(stopped ? "car-stop":"car-current");
+  clearError(); readingImage = true; syncControls();
+  button.textContent = tr("carWait");
+  try {
+    const data = await api("car_image",{uri:snap.uri,stopped});
+    if (session !== appliedSession) return;
+    for (const id of ["car-preview","car-mask"]) {
+      const canvas = $(id), ctx = canvas.getContext("2d");
+      canvas.width = data.width; canvas.height = data.height*data.row_stride;
+      const pixels = ctx.createImageData(canvas.width,canvas.height);
+      for(let y=0; y<canvas.height; ++y) for(let x=0; x<canvas.width; ++x) {
+        const offset = (Math.floor(y/data.row_stride)*canvas.width+x)*2;
+        const gray = parseInt(data.intensity_hex.slice(offset,offset+2),16);
+        const onRoad = (gray>=data.output.threshold) !== (data.panel.course===2);
+        const v = id==="car-preview" ? gray : onRoad ? 255 : 0;
+        pixels.data.set([v,v,v,255],(y*canvas.width+x)*4);
+      }
+      ctx.putImageData(pixels,0,0);
+      if (id === "car-preview") {
+        data.markers.forEach((points, i) => points.forEach((x, channel) => {
+          if (x < 0) return;
+          const y = 108 - 4*i;
+          ctx.fillStyle = ["#ed3030","#00b855","#ffd000"][channel];
+          ctx.fillRect(x-1,y,3,1);
+          ctx.fillRect(x,y-1,1,3);
+        }));
+      }
+    }
+    shot = data;
+  } catch(error) {showError(error);}
+  finally {readingImage = false; button.textContent = tr(button.dataset.i); syncControls();}
+}
+$("car-current").addEventListener("click",()=>getCarImage(false));
+$("car-stop").addEventListener("click",()=>getCarImage(true));
+$("car-save").addEventListener("click",()=>{
+  if (!shot) return;
+  const link = node("a"), blob = new Blob([JSON.stringify(shot)],{type:"application/json"});
+  link.download = "carcheck-"+(shot.stopped?"stop-":"live-")+shot.token+".json";
+  link.href = URL.createObjectURL(blob); link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+});
+
 function syncControls() {
   const connected = !!snap.connected && !serviceLost;
   const verified = connected && snap.state === "verified";
+  const isCar = snap.info?.id === "carcheck";
+  updateCar(verified);
   const values = snap.values || snap.last_confirmed?.values || {};
   let changed = false, dirty = false;
   for (const input of $("params").querySelectorAll("input")) {
@@ -224,15 +340,17 @@ function syncControls() {
   }
   $("params-state").textContent = snap.uri ? tr(verified ? "verified" : "unknown") : "";
   $("confirmed-at").textContent = snap.last_confirmed?.time ? tr("lastConfirmed")+" · "+stamp(snap.last_confirmed.time) : "";
-  $("apply").disabled = !verified || pendingWrite || !changed;
+  $("apply").disabled = !verified || pendingWrite || !changed || (isCar && (!snap.info.writable || !!snap.active_run || readingImage));
   $("undo").hidden = !dirty;
   $("undo").disabled = pendingWrite;
   $("action").disabled = !verified || !Object.keys(snap.info?.actions || {}).length;
-  $("run").disabled = $("action").disabled || pendingRun || !!snap.active_run;
+  $("run").disabled = $("action").disabled || pendingRun || !!snap.active_run || readingImage;
+  $("run").lastElementChild.textContent = tr(isCar ? "carRun" : "run");
+  $("stop").lastElementChild.textContent = tr(isCar ? "carCancel" : "stop");
   $("stop").disabled = !snap.active_run || pendingStop || serviceLost;
   $("mobile-action").textContent = snap.active_run ? tr("running") : $("action").value || tr("experiment");
   $("mobile-device").textContent = snap.uri || tr("noDevice");
-  $("mobile-run").textContent = tr(snap.active_run ? pendingStop ? "stopping" : "stop" : "run");
+  $("mobile-run").textContent = tr(snap.active_run ? pendingStop ? "stopping" : isCar ? "carCancel" : "stop" : isCar ? "carRun" : "run");
   $("mobile-run").disabled = snap.active_run ? $("stop").disabled : $("run").disabled;
   $("mobile-run").classList.toggle("stoppable", !!snap.active_run);
   $("stop").classList.toggle("stoppable", !!snap.active_run);
@@ -336,6 +454,9 @@ function applySnapshot(data,force = false) {
   snap = data;
   if (!same) {
     appliedSession = token;
+    shot = null;
+    carTraceId = ""; carRun = null;
+    $("car-run").hidden = true;
     liveRows = []; frozenRows = null; latestRun = ""; selectedEvent=null; eventSignature="";
     if (snap.uri) $("device-uri").value = snap.uri;
   }
@@ -363,7 +484,7 @@ function applySnapshot(data,force = false) {
   }
   if (prev.active_run && !snap.active_run && same) { latestRun = prev.active_run; if (view==="compare") refreshRuns().catch(showError); }
   $("device-caption").textContent = snap.uri || tr("noDevice");
-  syncControls(); displayStats(); renderTimeline(force); drawLive();
+  syncControls(); displayStats(); renderTimeline(force); drawLive(); loadCarTrace();
 }
 async function refresh() {
   if (refreshing || pendingConnect) return;
