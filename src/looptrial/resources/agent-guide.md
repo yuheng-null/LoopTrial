@@ -22,3 +22,9 @@
 [PowerShell 快速开始](quickstart.zh-CN.md) · [MCP 配置模板](mcp-config.json)
 
 已打开工作台时，给 CLI 和 stdio MCP 使用同一绝对路径 `LOOPTRIAL_HOME`。先用 `looptrial live` 或 `session_status` 查看正在观察的设备和最后确认状态。可以用 `session_timeline` 检查用户或其他客户端的改动。若工作台未启动，CLI/MCP 仍可独立完成实验。整车对象 `race://yali` 的 `lap` 动作使用真实相机渲染、模型控制器和八个检查点；以有效完赛为硬条件，优化时间后用新试跑复验。
+
+## CarCheck 配对连接
+
+用 `car://ble/BD-BT26` 和原固件配套的本地密钥。密钥路径由持有蓝牙连接的进程通过 `LOOPTRIAL_CAR_KEY` 读取，不要把文件内容发到对话或工具参数里。先检查 `describe` 的 `radio_authenticated`，用 `car_panel` 的 `inspect` 读页面和验轮状态。USB 调参沿用停车后的 LINK 页。
+
+训练交给 [CarCheck 现场脚本](https://github.com/yuheng-null/CarCheck/blob/main/docs/蓝牙调车.md)。让现场人员确认轮向、发车和保存，持续看护轮胎及前方。对话和绘图不负责发送心跳。停车后先取回末段记录及停车图，结合整轮训练日志复核。不能用末段时间代替完整圈时。

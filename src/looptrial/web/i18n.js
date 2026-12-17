@@ -1,6 +1,8 @@
 const strings = {
   lastDrive:["On-board recording","车载记录"], carDuration:["Recorded duration","记录时长"],
   localStop:["Stop the car with a local key. Cancelling a capture only stops data transfer.","按车上任意键停车。取消采集只会中断数据传输。"],
+  btSupervised:["BT1 · supervised","BT1 · 有人看护训练"], btLaps:["Laps","计时圈"], btGates:["Passages","十字通过"],
+  radioReady:["Paired · RAM tuning","已配对 · 临时调参"], radioLocked:["Paired · tuning locked","已配对 · 暂时锁定"], radioView:["Radio · read only","蓝牙 · 只读"],
   usbReady:["USB tuning enabled","已开放有线调参"], usbLocked:["Read only · park on LINK for USB tuning","只读 · 有线调参请停车后切到 LINK 页"],
   readView:["Current scan","读取当前画面"], readStop:["Last stop","读取停车画面"], exportCar:["Export JSON","导出复盘 JSON"],
   scanHint:["Red left, green right, yellow center. Mask at right. Every fourth row is repeated for display.","左边红、右边绿、中点黄。右图为阈值图。每四行取一行，再重复显示。"],

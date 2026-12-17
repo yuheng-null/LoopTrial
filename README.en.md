@@ -1,6 +1,6 @@
 # LoopTrial
 
-[简体中文](README.md) · **English** · [Download v0.3.0](https://github.com/yuheng-null/LoopTrial/releases/tag/v0.3.0)
+[简体中文](README.md) · **English** · [Download v0.4.0](https://github.com/yuheng-null/LoopTrial/releases/tag/v0.4.0)
 
 LoopTrial is an embedded experiment workbench for engineers and their AI agents. Keep live signals on screen and describe a symptom to your own agent. In the bundled whole-car simulator, a request like “This car is slow through bends. Speed it up” can start an experiment. Its CLI or MCP calls share the device connection, read effective settings, test candidates and confirm results on the same timeline. A diagnosis can end after a single capture.
 
@@ -8,7 +8,7 @@ LoopTrial is an embedded experiment workbench for engineers and their AI agents.
 
 The published autonomous driving sessions used the v0.2 simulator candidate at `f326f20`. The recordings include the agent's tool calls, failed candidates and fresh confirmation laps. [Runs and simulator versions](docs/ACCEPTANCE-0.2.en.md)
 
-**New to 0.3.0 — [CarCheck on the F407](docs/CARCHECK.en.md)**. Read wheel speeds, the stop scan and stop reason. Compare recorded settings with the current readback. Try the [synthetic recording](evidence/carcheck/README.md) without hardware. Start, stop and persistence remain local to the vehicle.
+**[CarCheck over BLE](docs/CARCHECK.en.md)** supports a locally paired F407 and BD-BT26. Share one connection for camera scans, wheel checks, temporary tuning, supervised trials and stop requests. Jog, start and Flash save require physical buttons. Try the [synthetic recording](evidence/carcheck/README.md) or the [offline CarCheck simulator](https://github.com/yuheng-null/CarCheck/releases/tag/v0.2.0).
 
 ## Install and open the workbench
 
@@ -16,7 +16,7 @@ On Windows with Python 3.12 and the Python Launcher installed, open PowerShell i
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install https://github.com/yuheng-null/LoopTrial/releases/download/v0.3.0/looptrial-0.3.0-py3-none-any.whl
+.\.venv\Scripts\python -m pip install https://github.com/yuheng-null/LoopTrial/releases/download/v0.4.0/looptrial-0.4.0-py3-none-any.whl
 $env:PATH = "$PWD\.venv\Scripts;$env:PATH"
 $env:LOOPTRIAL_HOME = "$PWD\lab"
 looptrial studio

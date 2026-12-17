@@ -22,3 +22,9 @@ When comparing event times, check `unavailable_delta`. For each listed metric, r
 [PowerShell quick start](quickstart.md) · [MCP configuration template](mcp-config.json)
 
 When the workbench is open, use the same absolute `LOOPTRIAL_HOME` for the CLI and stdio MCP. Inspect `looptrial live` or `session_status` for the selected device and most recent confirmed state. Use `session_timeline` to identify manual or other client changes. CLI and MCP can also operate headlessly. The `lap` action on `race://yali` uses a rendered camera, model controllers and eight ordered checkpoints. Require a valid finish, optimize elapsed time and confirm with fresh runs.
+
+## Paired CarCheck
+
+Use `car://ble/BD-BT26` and the matching local firmware kit. Set `LOOPTRIAL_CAR_KEY` in the process that owns the connection. Never place key material in prompts or tool parameters. Check `radio_authenticated` on `describe` and read `car_panel` with `inspect` for the current page and wheel verification. Wired tuning uses the parked LINK page.
+
+Use the [CarCheck foreground runner](https://github.com/yuheng-null/CarCheck/blob/main/docs/蓝牙调车.md) for supervised trials. The operator confirms directions, start and persistence while monitoring tyre clearance and the area ahead. Leave heartbeats to the runner. After stopping, retrieve the final segment and stop scan before restarting. Verify them against the complete training log. Measure the actual lap time separately.

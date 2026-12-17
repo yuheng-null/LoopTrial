@@ -2,7 +2,7 @@
 
 **简体中文** · [English](CARCHECK.en.md) · [固件和车上按键](https://github.com/yuheng-null/CarCheck) · [CLI 与 MCP](CLI.zh-CN.md)
 
-先在车上验证方向和相机。LoopTrial 可以和你的 Agent 共用一条连接，看实时值、读取停车画面、下载最近一段行驶记录，或在停车时修改九个参数。**启动车、点动、停车、保存到 Flash 都在车上操作。** 在电脑上取消采集只会中断数据传输。
+先在车上验证方向和相机。LoopTrial 可以和你的 Agent 共用一条连接，看实时值、读取停车画面、下载最近一段行驶记录，或在停车时修改九个参数。**发车、点动和保存到 Flash 均需实体按键。** 配对后电脑可请求停车，车上任意键仍可立即触发停车。 在电脑上取消采集只会中断数据传输。
 
 ![CarCheck 的合成串口示例，左图显示板端选中的边界和中点](media/carcheck.png)
 
@@ -10,7 +10,7 @@
 
 ## 不接硬件先复核一组记录
 
-按[首页](../README.md)安装 0.3.0。在已激活的虚拟环境里运行以下 PowerShell 命令。
+按[首页](../README.md)安装 0.4.0。在已激活的虚拟环境里运行以下 PowerShell 命令。
 
 ```powershell
 $guide = (looptrial resources | ConvertFrom-Json).installed_guide
@@ -26,8 +26,8 @@ looptrial review (Join-Path $guide 'evidence\carcheck')
 | 连接 | 设备 URI 示例 | 可用操作 |
 | --- | --- | --- |
 | USART1，PA9 TX、PA10 RX，115200 8N1 | `car://COM7` 或 `car:///dev/ttyUSB0` | 读取，停车且打开 `4 LINK` 页时可临时调参 |
-| USART3，PC10 TX、PC11 RX，9600 8N1 | `car://COM7?baud=9600` | 只读 |
-| 接在 USART3 的兼容 BLE 串口桥 | `car://ble/BD-BT26` 或 `car://ble/BD-BT26?write=ffe2` | 只读，需支持对应的 GATT 通道 |
+| USART3，PC10 TX、PC11 RX，9600 8N1 | `car://COM7?baud=9600` | 默认只读，配对后可用 BT1 |
+| 接在 USART3 的兼容 BLE 串口桥 | `car://ble/BD-BT26` 或 `car://ble/BD-BT26?write=ffe2` | 默认只读，需 FFE0 服务，配对后可用 BT1 |
 
 确认是 3.3 V 逻辑电平，TX 和 RX 交叉，共地。核对核心板是否已有串口桥，避免两路驱动同一引脚。ST-LINK 的 SWD 接口本身不等于这条串口。**车轮落地前拔掉随车拖行的线缆。** 现场若无线链路不稳，可先离线跑车，停下后保持供电再接串口下载。复位、断电或下一次进入行驶状态会丢失上一轮 RAM 记录。
 
@@ -40,6 +40,23 @@ looptrial studio
 ```
 
 把 COM7 换成已确认的端口。设备列表只列候选项。工作台中选择同一 URI，后续命令和 MCP 进程都使用同一 `LOOPTRIAL_HOME`。`describe` 给出 `diagnostics`，包含左右编码器累计计数、帧计数、采集错误、帧率、视觉处理耗时、阈值、亮暗差和实际测得的近远宽度。`panel` 里的近远宽度是标定值。`writable` 由板端状态、连接类型和停车条件共同决定。
+
+## 与 CarCheck 0.2 配对
+
+车端编译时生成本地 32 字节密钥。与原固件配套的文件留在 CarCheck 工程的 `local/carcheck.key`。在 **CarCheck 工程根目录** 启动下列命令。用 Studio 时，先在相同环境里启动它，所有客户端共享同一个 `LOOPTRIAL_HOME` 和连接。
+
+```powershell
+$env:LOOPTRIAL_HOME = Join-Path $PWD 'lab'
+$env:LOOPTRIAL_CAR_KEY = Join-Path $PWD 'local\carcheck.key'
+looptrial car-panel car://ble/BD-BT26 inspect
+looptrial studio
+```
+
+- [BD-BT26 接线与训练步骤](https://github.com/yuheng-null/CarCheck/blob/main/docs/蓝牙调车.md)列出接线、控制项及单位。连接时订阅 FFE1 通知，逐块写 FFE1 或 FFE2。重名广播需指定唯一地址。不要同时开启手机串口助手。
+- `radio_authenticated` 表示会话已经认证。BT1 使用带密钥的 BLAKE2s 校验命令和响应，含上电随机数、会话编号和递增序号，不加密遥测。未设置密钥时，9600 和 BLE 仅支持原 CC1 读取。指定密钥后握手失败会报错。切勿把密钥、固件、私有调试文件或密钥头文件放入公开仓库。
+- `looptrial car-panel URI inspect` 与 MCP `car_panel` 可查看轮向确认、页面、标定事件、帧龄、十字、圈时和候选速度。`stop` 可请求停车。`lift`、`roll`、`align_page`、`home` 和 `save_page` 切换页面。`align` 立即按当前直道学习。`view` 接受镜像、上下翻转、最小对比度，`wiring` 接受接线位掩码，`pulse` 接受点动千分值，`exposure` 接受毫秒值。只有在确认物理状态后才调整。车轮验证、实测每米计数和停车条件通过后，可在 DRIVE 或 LINK 写九项临时参数。
+- 连续训练从 CarCheck 的 `tools/coach.py` 启动，心跳由专用前台进程发送。网页轮询和 MCP 不承担这个任务。训练时保持有人看护，不要切换设备或执行其它读写。车端使用本地计时器限制失联、丢线、偏离和最长运行时间。确认停车后保持供电再取数据。
+- 调速和每满 180 秒时会新建一段记录。`last_run` 仅下载末段。配对时 `segment` 指示它是第几段。完整训练时间线由 CarCheck 另存。车上的十字计时只能辅助比较，轮胎是否越线和正式圈时须从外部核实。
 
 ## 调一次只改一项
 
@@ -69,4 +86,4 @@ looptrial car-image car://COM7 --stopped | Set-Content -Encoding utf8 stop.json
 - `error_p95` 是有引导信息的行驶样本中，绝对中线偏差的第 95 百分位，横坐标统一到 160 像素。十字直行段单独统计。`mae_l`、`mae_r` 是行驶样本的轮速平均绝对误差。存储的是抽样瞬时值，不宜把它们直接积分当作里程。
 - `imu=0` 表示缺少陀螺仪，`gyro_z` 的占位零不能用来判断车是否直行。`age` 是当前帧距最近完成处理的时间，无法表示曝光到车轮响应的全链路延迟。
 - `compare FIRST SECOND` 拒绝重复下载同一份车载记录，也会检查同一设备、相同动作和面板配置。跑道、方向、电池和外部计时需要自行核对。低速无线下载可能需要几分钟，过程可取消。
-- Agent 可调用 `describe`、`read_parameters`、`car_image`、`run_experiment`、`review` 和 `compare`。只有 `apply_parameters` 修改车端参数。`car_image` 接受 `{"uri":"car://COM7","stopped":true}`。
+- Agent 可调用 `describe`、`read_parameters`、`car_image`、`run_experiment`、`review` 和 `compare`。`apply_parameters` 写九项 RAM 参数，配对的 `car_panel` 还可调整图像、接线和标定。`car_image` 接受 `{"uri":"car://COM7","stopped":true}`。

@@ -229,7 +229,7 @@ function updateCar(verified) {
   const row = info.status, cfg = info.panel;
   const unlocked = verified && info.writable;
   $("car-model").textContent = info.sensor;
-  $("car-lock").textContent = tr(unlocked ? "usbReady" : "usbLocked");
+  $("car-lock").textContent = tr(info.radio_authenticated ? (unlocked ? "radioReady" : "radioLocked") : info.radio_port ? "radioView" : unlocked ? "usbReady" : "usbLocked");
   $("car-lock").classList.toggle("enabled", !!unlocked);
   const state = [info.codes.mode[row.mode],info.codes.road[row.road],row.stop ? info.codes.stop[row.stop] : ""];
   const segments = [state.filter(Boolean).join(" / ").toUpperCase(),tr("carError")+" "+row.error+" px",
@@ -237,6 +237,14 @@ function updateCar(verified) {
     tr("carPWM")+" "+cfg.pwm_cap+"‰",row.imu ? "IMU" : "IMU —"];
   $("car-readout").textContent = segments.join("   ·   ");
   const d = info.diagnostics;
+  if (info.trial) {
+    const train = info.trial;
+    $("car-diag").textContent = [tr("btSupervised"), tr("btLaps")+" "+train.laps,
+      tr("btGates")+" "+train.gates, tr("setSpeed")+" "+Math.round(10000*train.speed/cfg.counts_per_m)+" mm/s"].join(" · ");
+    $("car-diag").classList.toggle("warning",row.age>=80);
+    $("car-current").disabled = $("car-stop").disabled = true;
+    return;
+  }
   const scale = cfg.counts_per_m ? cfg.counts_per_m+" /m · "+tr("setSpeed")+" "+
     Math.round(10000*snap.values.speed/cfg.counts_per_m)+" mm/s" : tr("scaleHint");
   $("car-diag").textContent = [tr("wheels")+" L"+(row.verified&1?"✓":"–")+" R"+(row.verified&2?"✓":"–"),

@@ -34,6 +34,15 @@ async def describe(uri: str):
 
 
 @mcp.tool()
+async def car_panel(uri: str, action: str = "inspect", values: list[int] | None = None, expected_crc: int | None = None):
+    """Paired BT1. Inspect, stop, lift, align_page, align, roll, home, save_page, view, wiring, exposure or pulse.
+    Keep physical starts and Flash confirmation local. Use the supervised CarCheck runner for continuous trials."""
+    if action in ("stage", "beat", "next"):
+        raise ValueError("Use the supervised CarCheck runner for time-critical operations.")
+    return await call(engine.car_panel, uri, action, values, expected_crc)
+
+
+@mcp.tool()
 async def car_image(uri: str, stopped: bool = False):
     """Read CarCheck grayscale scan lines and tracker inputs while parked. stopped selects the last stop."""
     return await call(engine.car_image, uri, stopped)

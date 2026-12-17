@@ -180,6 +180,23 @@ def describe(uri):
         return identify(backend(uri), uri)
 
 
+def car_panel(uri, action="inspect", values=None, expected_crc=None):
+    """Use a paired CarCheck panel. No remote motion start or non-volatile write."""
+    from .car_radio import arguments
+    if not uri.startswith("car://"):
+        raise ValueError("Use a car:// endpoint.")
+    arguments(action,values)
+    if action in ("stage","beat","next") and (runtime is None or runtime.board_for(uri) is None):
+        raise Problem("session_required", "A trial needs one persistent, connected CarCheck session.")
+    with device_lock(uri):
+        if action != "stop":
+            check_idle(uri)
+        state = backend(uri).panel(action, values, expected_crc)
+        if action not in ("inspect","beat"):
+            observe(uri, "car_panel", {"action":action,"values":values,"config_crc":state["config_crc"]})
+        return state
+
+
 def car_image(uri, stopped=False):
     if not uri.startswith("car://") or type(stopped) is not bool:
         raise ValueError("Use a car:// endpoint and a boolean stopped flag.")
@@ -459,7 +476,7 @@ def new_record(row, request):
 def finish(record):
     summary = {k:record[k] for k in ("id", "status", "source", "action", "conditions", "parameters",
                "device_state", "samples", "metrics", "checks", "passed", "error", "warnings", "instance",
-               "actor", "last_parameter_write", "setup", "recording", "started", "finished", "device", "metric_units", "requires_event") if k in record}
+               "actor", "last_parameter_write", "setup", "recording", "segment", "started", "finished", "device", "metric_units", "requires_event") if k in record}
     summary["record"] = "runs/" + record["id"] + "/record.json"
     with database() as db:
         db.execute("UPDATE jobs SET status=?,summary=? WHERE id=?",
@@ -624,7 +641,7 @@ def _review_record(directory, record):
     rows = records.load_samples(directory, record)
     result = dict(id=record["id"], status=record["status"], samples=len(rows), samples_sha256=record["samples_sha256"],
                   parameters=record.get("parameters"), device_state=record["device_state"])
-    result.update({k: record[k] for k in ("setup", "recording") if k in record})
+    result.update({k: record[k] for k in ("setup", "recording", "segment") if k in record})
     if record["status"] != "completed":
         return result | {"error": record.get("error"), "recomputed": False}
     records.check_rows(rows)

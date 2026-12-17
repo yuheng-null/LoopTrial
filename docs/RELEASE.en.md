@@ -1,12 +1,16 @@
-# LoopTrial 0.3.0
+# LoopTrial 0.4.0
 
 [简体中文](RELEASE.md) · **English**
 
-Download the files from the [v0.3.0 release](https://github.com/yuheng-null/LoopTrial/releases/tag/v0.3.0). The tag identifies the source used for the build. `SHA256SUMS.txt` lists the host wheel, source distribution, board BIN and ELF, and evidence archive. `release-audit.json` records the build commit, platform, installation outside the checkout, standard MCP calls and offline checks.
+Download the files from the [v0.4.0 release](https://github.com/yuheng-null/LoopTrial/releases/tag/v0.4.0). The tag identifies the source used for the build. `SHA256SUMS.txt` lists the host wheel, source distribution, board BIN and ELF, and evidence archive. `release-audit.json` records the build commit, platform, installation outside the checkout, standard MCP calls and offline checks.
+
+## Paired BLE tuning in 0.4.0
+
+[CarCheck 0.2](CARCHECK.en.md) can use a shared BD-BT26 connection for authentication, parked tuning, calibration, stop requests and supervised telemetry. Jog, start and persistence require local buttons. Unpaired CC1 radio access remains read only. Verification used a mock GATT bridge, synthetic inputs and software peripherals. This release contains no pairing keys. Physical validation on the vehicle remains outstanding.
 
 ## CarCheck drive logs and image replay in 0.3.0
 
-The [CarCheck guide](CARCHECK.en.md) covers the F407VE CC1 adapter. Workbench, CLI and MCP can share a connection, fetch the last drive with its original settings and read current or stop scans with firmware markers. Comparison rejects duplicate downloads. All nine temporary parameters require a parked board with locally enabled wired tuning. An uncertain write triggers identification and readback without automatic rewriting.
+The [CarCheck guide](CARCHECK.en.md) covers the F407VE CC1 adapter. Workbench, CLI and MCP can share a connection, fetch the last drive with its original settings and read current or stop scans with firmware markers. Comparison rejects duplicate downloads. In 0.3.0 all nine temporary parameters required a parked board with locally enabled wired tuning. An uncertain write triggers identification and readback without automatic rewriting.
 
 The [included example](../evidence/carcheck/README.md) used a C protocol peer and generated inputs. Host tests cover virtual serial, fragmentation, browser, CLI and MCP. Physical CC1 links, camera capture and driving still require hardware tests. Earlier Blue Pill bench results below used LT1. Never flash the F103 release binaries to an F407.
 
@@ -38,17 +42,17 @@ This patch rebuilds and verifies the existing 0.2.0 firmware. Legacy compatibili
 
 | File | Purpose |
 | --- | --- |
-| looptrial-0.3.0-py3-none-any.whl | Host package for Python 3.11+. Installing it provides `looptrial`, `looptrial-studio`, `looptrial-mcp` and `looptrial-client`. The release was tested on Windows with CPython 3.12. The first installation fetches dependencies. |
-| looptrial-0.3.0.tar.gz | Sources for the host and firmware, experiments, tests, dependency lists and licenses needed to rebuild. |
+| looptrial-0.4.0-py3-none-any.whl | Host package for Python 3.11+. Installing it provides `looptrial`, `looptrial-studio`, `looptrial-mcp` and `looptrial-client`. The release was tested on Windows with CPython 3.12. The first installation fetches dependencies. |
+| looptrial-0.4.0.tar.gz | Sources for the host and firmware, experiments, tests, dependency lists and licenses needed to rebuild. |
 | looptrial-bluepill-0.2.0.bin, looptrial-bluepill-0.2.0.elf | Dual-UART example for the STM32F103C8T6 (Cortex-M3, 64 KiB Flash). The BIN starts at 0x08000000. |
-| looptrial-evidence-0.3.0.zip | Public conversations, tool calls, raw CSVs, run records, plots and board test notes. Keep each CSV beside its `record.json` to review the run by ID. |
+| looptrial-evidence-0.4.0.zip | Public conversations, tool calls, raw CSVs, run records, plots and board test notes. Keep each CSV beside its `record.json` to review the run by ID. |
 
 ## Rebuild from source
 
 Run the following in Windows PowerShell with Python 3.12 installed. The Blue Pill build needs GNU Arm Embedded GCC (14.3.1 for acceptance). Put `arm-none-eabi-gcc` on PATH or pass `--toolchain-bin <directory>` to the firmware build script. Transport fault regression tests also need a native `gcc` or `cc` on PATH to build the C protocol code as a host shared library.
 
 ```powershell
-git clone --branch v0.3.0 --depth 1 https://github.com/yuheng-null/LoopTrial.git
+git clone --branch v0.4.0 --depth 1 https://github.com/yuheng-null/LoopTrial.git
 cd LoopTrial
 git rev-parse HEAD
 py -3.12 -m venv .venv

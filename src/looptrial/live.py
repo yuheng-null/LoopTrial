@@ -12,7 +12,8 @@ from . import engine, models
 
 
 class LiveSession:
-    def __init__(self):
+    def __init__(self, *, polling=True):
+        self.polling = polling
         self.transition = threading.RLock()
         self.lock = threading.RLock()
         self.uri = self.board = self.info = self.last_confirmed = None
@@ -105,7 +106,7 @@ class LiveSession:
                     self.values = dict(values)
                     self.confirm(uri, values)
                 engine.observe(uri, "connected", {"device": info["id"], "version": info["version"], "values": values})
-                if board or uri.startswith("sim://"):
+                if self.polling and (board or uri.startswith("sim://")):
                     self.thread = threading.Thread(target=self.poll, daemon=True, name="looptrial-telemetry")
                     self.thread.start()
             except Exception as error:
